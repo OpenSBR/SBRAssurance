@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Security.Cryptography.Xml;
 using System.Text;
 using System.Xml;
@@ -130,6 +131,37 @@ public class XmlDsigFilterTransformTests
         reloaded.LoadInnerXml(xml.ChildNodes);
 
         Assert.Equal(ApplyAndCanonicalize(original, FilterExampleDocument), ApplyAndCanonicalize(reloaded, FilterExampleDocument));
+    }
+
+    /// <summary>
+    /// Issue #2: a transform written with indentation and read with whitespace preserved has whitespace (and maybe comments)
+    /// between its XPath elements. They are layout, not part of the filter.
+    /// </summary>
+    [Fact]
+    public void LoadInnerXml_WhitespaceAndCommentsBetweenXPaths_AreIgnored()
+    {
+        XmlDocument transformXml = new XmlDocument { PreserveWhitespace = true };
+        transformXml.LoadXml(
+            "<Transform xmlns=\"http://www.w3.org/2000/09/xmldsig#\">\n" +
+            "  <!-- remove c -->\n" +
+            "  <XPath xmlns=\"http://www.w3.org/2002/06/xmldsig-filter2\" xmlns:x=\"urn:x\" Filter=\"subtract\">/x:a/x:c</XPath>\n" +
+            "</Transform>");
+        XmlDsigFilterTransform transform = new XmlDsigFilterTransform();
+
+        transform.LoadInnerXml(transformXml.DocumentElement!.ChildNodes);
+
+        Assert.Equal("<a xmlns=\"urn:x\"><b>1</b></a>", ApplyAndCanonicalize(transform, "<a xmlns=\"urn:x\"><b>1</b><c>2</c></a>"));
+    }
+
+    [Fact]
+    public void LoadInnerXml_TextBetweenXPaths_IsRejected()
+    {
+        XmlDocument transformXml = new XmlDocument { PreserveWhitespace = true };
+        transformXml.LoadXml(
+            "<Transform xmlns=\"http://www.w3.org/2000/09/xmldsig#\">text" +
+            "<XPath xmlns=\"http://www.w3.org/2002/06/xmldsig-filter2\" Filter=\"subtract\">/a/c</XPath></Transform>");
+
+        Assert.Throws<CryptographicException>(() => new XmlDsigFilterTransform().LoadInnerXml(transformXml.DocumentElement!.ChildNodes));
     }
 
     [Fact]

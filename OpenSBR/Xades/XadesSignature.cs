@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -61,7 +61,9 @@ namespace OpenSBR.Xades
 		public XadesSignature(Stream signatureStream)
 		{
 			// untrusted input: no DTD (entity expansion, external entities) and no resolver (B08d)
-			XmlDocument document = new XmlDocument();
+			// whitespace is part of the signed content: without it, SignedInfo and SignedProperties of a signature written with
+			// indentation no longer match their signature and digest (issue #2)
+			XmlDocument document = new XmlDocument { PreserveWhitespace = true };
 			XmlReaderSettings readerSettings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 			using (XmlReader reader = XmlReader.Create(signatureStream, readerSettings))
 				document.Load(reader);

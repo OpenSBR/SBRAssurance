@@ -64,8 +64,32 @@ namespace OpenSBR.Xades
 
 			List<XmlDsigFilterElement> elements = new List<XmlDsigFilterElement>();
 			foreach (XmlNode xmlNode in nodeList)
-				elements.Add(new XmlDsigFilterElement(xmlNode as XmlElement));
+			{
+				if (xmlNode is XmlElement xmlElement)
+					elements.Add(new XmlDsigFilterElement(xmlElement));
+				else if (!IsLayout(xmlNode))
+					throw new CryptographicException("Unknown transform type");
+			}
 			_elements = elements.ToArray();
+		}
+
+		/// <summary>
+		/// Whitespace and comments between the XPath elements: present when a signature is written with indentation and read
+		/// with whitespace preserved (issue #2); they carry no meaning for the transform.
+		/// </summary>
+		private static bool IsLayout(XmlNode xmlNode)
+		{
+			switch (xmlNode.NodeType)
+			{
+				case XmlNodeType.Whitespace:
+				case XmlNodeType.SignificantWhitespace:
+				case XmlNodeType.Comment:
+					return true;
+				case XmlNodeType.Text:
+					return string.IsNullOrWhiteSpace(xmlNode.Value);
+				default:
+					return false;
+			}
 		}
 
 		protected override XmlNodeList GetInnerXml()

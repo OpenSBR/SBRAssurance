@@ -1,8 +1,13 @@
-Current version: 1.2 (.NET Framework). The next version is [SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2).
+Current version: 1.2.1 (.NET Framework). The next version is [SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2).
 
 # Versions
 - **This repository:** the .NET Framework version of the library and the desktop tool. It receives security and compatibility fixes.
 - **[SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2):** the next version of the library and the tool, on current .NET, plus a command line tool for verification. New development (PKIoverheid G4, XAdES B-LTA) happens there.
+
+## Version 1.2.1 (December 2026)
+- Signatures written with indentation or line breaks by other tools now verify (issue #2): whitespace in a signature is part of what was signed and is kept when the signature is read. Filter transforms with whitespace or comments between their XPath elements are read correctly.
+- The desktop tool runs as a 64-bit process on 64-bit Windows, so large documents have more memory available and are processed faster (issue #3).
+- Large documents signed with an XPath filter transform set are still slow: .NET Framework canonicalizes a filtered document in quadratic time. Use the "Generic XML" transform set (the default) for very large documents.
 
 ## Security update 1.2 (December 2026)
 Version 1.2 fixes weaknesses in signature verification. Update the library and the tool; signatures made with earlier versions remain valid. The bugs and the behaviour now are described in [tests/KNOWN-BUGS.md](tests/KNOWN-BUGS.md). Changes that affect users of the library:
