@@ -10,9 +10,15 @@ using System.Xml.XPath;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>Set operation of an XPath Filter 2.0 expression</summary>
 	public enum XmlDSigFilterType
 	{
-		intersect, subtract, union
+		/// <summary>Keep only nodes in the subtree of a selected node</summary>
+		intersect,
+		/// <summary>Remove nodes in the subtree of a selected node</summary>
+		subtract,
+		/// <summary>Add nodes in the subtree of a selected node back</summary>
+		union
 	}
 
 	/// <summary>
@@ -24,11 +30,16 @@ namespace OpenSBR.Xades
 	{
 		#region Constructors
 
+		/// <summary>Empty transform, for parsing with LoadInnerXml</summary>
 		public XmlDsigFilterTransform()
 		{
 			Algorithm = "http://www.w3.org/2002/06/xmldsig-filter2";
 		}
 
+		/// <summary>Transform with one XPath expression</summary>
+		/// <param name="xpath">XPath 1.0 expression</param>
+		/// <param name="filter">Set operation</param>
+		/// <param name="namespaces">Prefixes used in the expression, prefix to namespace URI</param>
 		public XmlDsigFilterTransform(string xpath, XmlDSigFilterType filter, Dictionary<string, string> namespaces = null) : this()
 		{
 			XmlNamespaceManager nsMgr = new XmlNamespaceManager(new NameTable());
@@ -38,6 +49,11 @@ namespace OpenSBR.Xades
 			_elements = new XmlDsigFilterElement[] { new XmlDsigFilterElement(xpath, filter, nsMgr) };
 		}
 
+		/// <summary>Transform with several XPath expressions, applied in order</summary>
+		/// <param name="xpath">XPath 1.0 expressions</param>
+		/// <param name="filter">Set operation per expression; same length as xpath</param>
+		/// <param name="namespaces">Prefixes used in the expressions, prefix to namespace URI</param>
+		/// <exception cref="ArgumentException">xpath and filter differ in length</exception>
 		public XmlDsigFilterTransform(string[] xpath, XmlDSigFilterType[] filter, Dictionary<string, string> namespaces = null) : this()
 		{
 			XmlNamespaceManager nsMgr = new XmlNamespaceManager(new NameTable());
@@ -45,7 +61,7 @@ namespace OpenSBR.Xades
 				foreach (KeyValuePair<string, string> ns in namespaces)
 					nsMgr.AddNamespace(ns.Key, ns.Value);
 			if (xpath.Length != filter.Length)
-				throw new Exception("Invalid transform parmeters");
+				throw new ArgumentException("xpath and filter must have the same length");
 			List<XmlDsigFilterElement> elements = new List<XmlDsigFilterElement>();
 			for (int i = 0; i < xpath.Length; i++)
 				elements.Add(new XmlDsigFilterElement(xpath[i], filter[i], nsMgr));
@@ -57,6 +73,8 @@ namespace OpenSBR.Xades
 
 		#region Parsing/storing expression from/to signature
 
+		/// <summary>Reads the XPath elements; whitespace and comments between them are ignored</summary>
+		/// <exception cref="CryptographicException">The list is null or contains other content</exception>
 		public override void LoadInnerXml(XmlNodeList nodeList)
 		{
 			if (nodeList == null)
@@ -92,6 +110,7 @@ namespace OpenSBR.Xades
 			}
 		}
 
+		/// <summary>The XPath elements of the transform</summary>
 		protected override XmlNodeList GetInnerXml()
 		{
 			// The XPath elements are collected under a container element: a document can have only one root (B10)
@@ -103,7 +122,40 @@ namespace OpenSBR.Xades
 		}
 		#endregion
 
+		/// <summary>
+		/// Output types: a node-set, or a document when the filtered node-set keeps the parent of every node it contains
+		/// </summary>
+		public override Type[] OutputTypes
+		{
+			get { return new Type[] { typeof(XmlNodeList), typeof(XmlDocument) }; }
+		}
+
+		/// <summary>
+		/// The filtered node-set, computed as XPath Filter 2.0 prescribes.
+		///
+		/// If the node-set keeps the parent of every node it contains (as subtract filters do), the result is a copy of the
+		/// input document with the other nodes removed: canonicalizing that copy gives the same octets as canonicalizing the
+		/// node-set, in linear instead of quadratic time (issue #3). Otherwise the result is the node-set, with the xml:*
+		/// attribute workaround applied (XmlDsigWorkaround), which changes xml:* attributes of the input document.
+		/// </summary>
 		public override object GetOutput()
+		{
+			return GetOutput(allowPrunedDocument: true);
+		}
+
+		/// <summary>
+		/// The filtered node-set as an XmlNodeList; never the pruned document
+		/// </summary>
+		/// <exception cref="ArgumentException">type is not XmlNodeList</exception>
+		public override object GetOutput(Type type)
+		{
+			if (type != typeof(XmlNodeList) && !type.IsSubclassOf(typeof(XmlNodeList)))
+				throw new ArgumentException("The output type must be XmlNodeList", nameof(type));
+			return GetOutput(allowPrunedDocument: false);
+		}
+
+		/// <param name="allowPrunedDocument">False to always return the node-set (tests compare both paths)</param>
+		internal object GetOutput(bool allowPrunedDocument)
 		{
 			// Use reflection to access the _document field
 			FieldInfo documentInfo = typeof(XmlDsigXPathTransform).GetField("_document", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -140,6 +192,14 @@ namespace OpenSBR.Xades
 			iterator = navigator.Select("//namespace::*");
 			while (iterator.MoveNext())
 				cXmlNodeList.Add(((IHasXmlNode)iterator.Current).GetNode());
+
+			// .NET canonicalizes a node-set in quadratic time; a pruned copy of the document in linear time (issue #3)
+			if (allowPrunedDocument)
+			{
+				XmlDocument pruned = XmlDsigPrunedDocument.TryCreate(document, cXmlNodeList);
+				if (pruned != null)
+					return pruned;
+			}
 
 			// Fix propagation of xml-namespace attributes from filtered elements (.NET framework bug)
 			XmlDsigWorkaround.FixDocument(document, cXmlNodeList);
@@ -193,7 +253,6 @@ namespace OpenSBR.Xades
 			/// <summary>
 			/// Create filter element from XML
 			/// </summary>
-			/// <param name="xmlElement"></param>
 			public XmlDsigFilterElement(XmlElement xmlElement)
 			{
 				if (xmlElement != null && xmlElement.LocalName == "XPath")
@@ -229,8 +288,6 @@ namespace OpenSBR.Xades
 			/// <summary>
 			/// Create XML node for this filter element
 			/// </summary>
-			/// <param name="doc"></param>
-			/// <returns></returns>
 			public XmlElement GetInnerXml(XmlDocument doc)
 			{
 				XmlElement xmlElement = doc.CreateElement(null, "XPath", "http://www.w3.org/2002/06/xmldsig-filter2");
@@ -248,7 +305,7 @@ namespace OpenSBR.Xades
 			/// <summary>
 			/// Initialise subset for this filter element
 			/// </summary>
-			/// <param name="navigator">Root of document</param>
+			/// <param name="document">The input document</param>
 			public void CreateSet(XmlDocument document)
 			{
 				_nodeSet = new HashSet<XmlNode>(document.SelectNodes(_xpath, _nsMgr).OfType<XmlNode>());
@@ -257,8 +314,6 @@ namespace OpenSBR.Xades
 			/// <summary>
 			/// Determines whether a node is in the selection
 			/// </summary>
-			/// <param name="navigator"></param>
-			/// <returns></returns>
 			private bool IsInSet(XmlNode node)
 			{
 				return _nodeSet.Contains(node) || (node is XmlAttribute a ? IsInSet(a.OwnerElement) : node.ParentNode != null && IsInSet(node.ParentNode));
@@ -267,8 +322,6 @@ namespace OpenSBR.Xades
 			/// <summary>
 			/// Determine whether and how a node is affected by this element
 			/// </summary>
-			/// <param name="navigator"></param>
-			/// <returns></returns>
 			public bool? Include(XmlNode node)
 			{
 				bool inSet = IsInSet(node);

@@ -9,6 +9,7 @@ using System.Xml;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>Digest helpers shared by signing, checking and policy handling</summary>
 	public class XadesUtils
 	{
 		/// <summary>
@@ -37,9 +38,8 @@ namespace OpenSBR.Xades
 		/// Calculate hash
 		/// </summary>
 		/// <param name="obj">Stream, XmlNodeList or XmlDocument</param>
-		/// <param name="transformChain"></param>
-		/// <param name="digestMethod"></param>
-		/// <returns></returns>
+		/// <param name="transformChain">Transforms to apply first (on a copy); null or empty for the raw bytes</param>
+		/// <param name="digestMethod">Digest algorithm URI</param>
 		internal static byte[] CalculateHash(object obj, TransformChain transformChain, string digestMethod)
 		{
 			if (!(obj is Stream) && !(obj is XmlNodeList) && !(obj is XmlDocument))
@@ -148,8 +148,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Convert a byte array to a decimal string ([0] msb ..... [x] lsb)
 		/// </summary>
-		/// <param name="num"></param>
-		/// <returns></returns>
 		internal static string ToDecimal(byte[] num)
 		{
 			byte[] n = (byte[])num.Clone();

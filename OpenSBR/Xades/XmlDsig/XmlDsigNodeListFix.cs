@@ -8,11 +8,18 @@ using System.Xml;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>
+	/// The XMLDSig XPath transform with the xml:* attribute workaround (XmlDsigWorkaround) applied to its output.
+	/// Registered with CryptoConfig for the XPath transform URI by XadesSignature.
+	/// </summary>
 	public class XmlDsigXPathTransformFix : XmlDsigXPathTransform
 	{
+		/// <summary>Empty transform, for parsing with LoadInnerXml</summary>
 		public XmlDsigXPathTransformFix() : base()
 		{ }
 
+		/// <param name="transform">XPath 1.0 expression</param>
+		/// <param name="namespaces">Prefixes used in the expression, prefix to namespace URI</param>
 		public XmlDsigXPathTransformFix(string transform, Dictionary<string, string> namespaces = null) : base()
 		{
 			FieldInfo xpathexprInfo = typeof(XmlDsigXPathTransform).GetField("_xpathexpr", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -27,6 +34,7 @@ namespace OpenSBR.Xades
 			nsmInfo.SetValue(this, nsm);
 		}
 
+		/// <summary>The selected node-set, with the xml:* attribute workaround applied; changes xml:* attributes of the input document</summary>
 		public override object GetOutput()
 		{
 			FieldInfo documentInfo = typeof(XmlDsigXPathTransform).GetField("_document", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -46,6 +54,7 @@ namespace OpenSBR.Xades
 	/// </summary>
 	public class XmlDsigWorkaround
 	{
+		/// <summary>Applies the workaround to document for the given selection; changes xml:* attributes of document</summary>
 		public static void FixDocument(XmlDocument document, XmlNodeList nodeList)
 		{
 			XmlDsigWorkaround workaround = new XmlDsigWorkaround();

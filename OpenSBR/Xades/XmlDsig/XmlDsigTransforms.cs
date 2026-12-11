@@ -14,6 +14,7 @@ namespace OpenSBR.Xades
 	/// </summary>
 	public static class XmlDsigTransforms
 	{
+		/// <summary>Algorithm URI of XPath Filter 2.0</summary>
 		public const string Filter2Url = "http://www.w3.org/2002/06/xmldsig-filter2";
 
 		/// <summary>

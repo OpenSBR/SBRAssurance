@@ -8,6 +8,10 @@ using System.Xml.XPath;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>
+	/// A document covered by the signature: its reference in SignedInfo and its DataObjectFormat and
+	/// CommitmentTypeIndication in the signed properties.
+	/// </summary>
 	public class XadesFile
 	{
 		private string _uri;
@@ -30,10 +34,9 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create new document reference
 		/// </summary>
-		/// <param name="uri"></param>
-		/// <param name="transformChain"></param>
-		/// <param name="digestMethod"></param>
 		/// <param name="digestMethod">Digest algorithm URI; null for SHA-256</param>
+		/// <param name="uri">Document name as written in the signature, relative to the signature file; the resolver receives it unchanged</param>
+		/// <param name="transformChain">Transforms applied before the digest is computed, for example a transform set; null for the raw bytes</param>
 		public XadesFile(string uri, TransformChain transformChain, string digestMethod)
 		{
 			_uri = uri;
@@ -44,7 +47,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create new instance from Reference (from existing document)
 		/// </summary>
-		/// <param name="reference"></param>
 		internal XadesFile(Reference reference)
 		{
 			_uri = Uri.UnescapeDataString(reference.Uri);
@@ -54,48 +56,56 @@ namespace OpenSBR.Xades
 			_reference = reference;
 		}
 
+		/// <summary>Id of the reference; generated when signing if not set or not unique</summary>
 		public string Id
 		{
 			get { return _id; }
 			set { _id = value; }
 		}
 
+		/// <summary>Document name as written in the signature (unescaped)</summary>
 		public string URI
 		{
 			get { return _uri; }
 			set { _uri = value; }
 		}
 
+		/// <summary>Optional DataObjectFormat/Description</summary>
 		public string Description
 		{
 			get { return _description; }
 			set { _description = value; }
 		}
 
+		/// <summary>Optional DataObjectFormat/ObjectIdentifier/Identifier</summary>
 		public string Identifier
 		{
 			get { return _identifier; }
 			set { _identifier = value; }
 		}
 
+		/// <summary>Optional DataObjectFormat/MimeType</summary>
 		public string MimeType
 		{
 			get { return _mimeType; }
 			set { _mimeType = value; }
 		}
 
+		/// <summary>Optional DataObjectFormat/Encoding</summary>
 		public string Encoding
 		{
 			get { return _encoding; }
 			set { _encoding = value; }
 		}
 
+		/// <summary>Commitment type of the signer for this document, for example a commitment type identifier of the SBR policy</summary>
 		public string CommitmentTypeId
 		{
 			get { return _commitmentTypeId; }
 			set { _commitmentTypeId = value; }
 		}
 
+		/// <summary>True if the document matched its digest in the last call to XadesSignature.CheckSignature</summary>
 		public bool IsValid
 		{
 			get { return _isValid; }
@@ -104,8 +114,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create Reference for this document
 		/// </summary>
-		/// <param name="resolver"></param>
-		/// <returns></returns>
 		/// <param name="resolver">Opens the document; the library never opens the URI itself</param>
 		/// <param name="stream">The opened document; the caller disposes it after the signature is computed</param>
 		/// <exception cref="InvalidOperationException">No resolver, or the resolver returned no stream</exception>
@@ -126,10 +134,8 @@ namespace OpenSBR.Xades
 		}
 
 		/// <summary>
-		/// Create <DataObjectFormat> for this document
+		/// Create <c>DataObjectFormat</c> for this document
 		/// </summary>
-		/// <param name="document"></param>
-		/// <returns></returns>
 		internal XmlElement GetObjectFormat(XmlDocument document)
 		{
 
@@ -164,10 +170,8 @@ namespace OpenSBR.Xades
 		}
 
 		/// <summary>
-		/// Create <CommitmentTypeIndication> for this document
+		/// Create <c>CommitmentTypeIndication</c> for this document
 		/// </summary>
-		/// <param name="document"></param>
-		/// <returns></returns>
 		internal XmlElement GetCommitmentTypeIndication(XmlDocument document)
 		{
 			XmlElement commitmentTypeIndication = document.CreateElement("CommitmentTypeIndication", XadesSignature.XadesNamespaceUrl);
@@ -183,8 +187,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Parse the DataObjectFormat and CommitmentTypeIndication properties for this document id
 		/// </summary>
-		/// <param name="element"></param>
-		/// <param name="nsm"></param>
 		internal void ParseProperties(XmlElement element, XmlNamespaceManager nsm)
 		{
 			// The id comes from the signature: compared in code, not put into an XPath expression (a quote broke parsing)
@@ -213,8 +215,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Calculate the hash of the document and compare with the stored value
 		/// </summary>
-		/// <param name="resolver"></param>
-		/// <returns></returns>
 		internal bool CheckDigest(XadesSignature.UriResolver resolver)
 		{
 			// The URI comes from the (untrusted) signature: only the caller's resolver may open it. Opening it here would let a

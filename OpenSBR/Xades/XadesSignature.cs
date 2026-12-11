@@ -11,13 +11,30 @@ using System.Xml;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>
+	/// A detached XAdES signature (ETSI TS 101 903 v1.3.2) over one or more documents, built on XMLDSig (SignedXml).
+	/// Create an instance with the default constructor to sign, or from a signature stream to check.
+	/// See docs/architecture.md.
+	/// </summary>
 	public class XadesSignature
 	{
+		/// <summary>XAdES 1.3.2 namespace</summary>
 		public static string XadesNamespaceUrl = "http://uri.etsi.org/01903/v1.3.2#";
-		public static string XadesReferenceType = "http://uri.etsi.org/01903#SignedProperties";     // Xades specification requires "http://uri.etsi.org/01903/v1.1.1#SignedProperties" but the receiving party currently does not accept this value
+		/// <summary>
+		/// Type of the SignedProperties reference, as ETSI TS 101 903 v1.3.2 clause 6.3.1 mandates. Versions 1.1.1 and 1.2.2 of
+		/// the specification used a versioned value (for example http://uri.etsi.org/01903/v1.1.1#SignedProperties); 1.3.2 and later use this one.
+		/// </summary>
+		public static string XadesReferenceType = "http://uri.etsi.org/01903#SignedProperties";
+		/// <summary>Id of the SignedProperties element in signatures this library creates</summary>
 		public static string XadesSignedPropertiesId = "signed-properties";
+		/// <summary>Id of the ds:Signature element in signatures this library creates</summary>
 		public static string XadesSignatureRootId = "signature-root";
 
+		/// <summary>
+		/// Opens a document named in a signature. Return null if the document isn't available; the library disposes the stream.
+		/// The resolver decides what a name means: the library never opens a URI from a signature itself.
+		/// </summary>
+		/// <param name="uri">Document name as written in the signature (unescaped)</param>
 		public delegate Stream UriResolver(string uri);
 
 		private SignedXml _signedXml;
@@ -57,7 +74,9 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create new instance from existing document - allows signature checking
 		/// </summary>
-		/// <param name="signatureStream"></param>
+		/// <param name="signatureStream">The signature file; parsed without DTD processing and without a resolver</param>
+		/// <exception cref="XmlException">Not XML, or the file contains a DTD</exception>
+		/// <exception cref="CryptographicException">Not a valid XML signature</exception>
 		public XadesSignature(Stream signatureStream)
 		{
 			// untrusted input: no DTD (entity expansion, external entities) and no resolver (B08d)
@@ -128,12 +147,12 @@ namespace OpenSBR.Xades
 		public List<XadesFile> Files { get; }
 
 		/// <summary>
-		/// Flag indicating whether the XmlDsig <SignedInfo> matched the signature after the last call to CheckSignature
+		/// Flag indicating whether the XmlDsig <c>SignedInfo</c> matched the signature after the last call to CheckSignature
 		/// </summary>
 		public bool ValidSignedInfo { get; private set; }
 
 		/// <summary>
-		/// Flag indicating whether the Xades <SignedProperties> hash matched the hash value stored in the corresponding reference after the last call to CheckSignature
+		/// Flag indicating whether the Xades <c>SignedProperties</c> hash matched the hash value stored in the corresponding reference after the last call to CheckSignature
 		/// </summary>
 		public bool ValidSignedProperties { get; private set; }
 
@@ -160,9 +179,10 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create Xades signature of the included files
 		/// </summary>
-		/// <param name="certificate"></param>
-		/// <param name="resolver"></param>
-		/// <returns></returns>
+		/// <param name="certificate">Signer certificate with an RSA private key</param>
+		/// <param name="resolver">Opens the documents in Files</param>
+		/// <returns>The signature document (UTF-8), positioned at the start</returns>
+		/// <exception cref="InvalidOperationException">No policy digest set, or the resolver returned no stream for a document</exception>
 		public Stream CreateSignature(X509Certificate2 certificate, UriResolver resolver = null)
 		{
 			XmlDocument document = new XmlDocument();
@@ -223,12 +243,8 @@ namespace OpenSBR.Xades
 		}
 
 		/// <summary>
-		/// Create Xades <QualifyingProperties> from the <SignatureProperties> and <DataObjectProperties> elements
+		/// Create Xades <c>QualifyingProperties</c> from the <c>SignatureProperties</c> and <c>DataObjectProperties</c> elements
 		/// </summary>
-		/// <param name="document"></param>
-		/// <param name="signatureProperties"></param>
-		/// <param name="dataObjectProperties"></param>
-		/// <returns></returns>
 		private XmlElement CreateXadesQualifyingProperties(XmlDocument document, XmlElement signatureProperties, XmlElement dataObjectProperties)
 		{
 			XmlElement qualifyingProperties = document.CreateElement("QualifyingProperties", XadesSignature.XadesNamespaceUrl);
@@ -243,10 +259,8 @@ namespace OpenSBR.Xades
 		}
 
 		/// <summary>
-		/// Create Xades <DataObjectProperties>
+		/// Create Xades <c>DataObjectProperties</c>
 		/// </summary>
-		/// <param name="document"></param>
-		/// <returns></returns>
 		private XmlElement CreateXadesDataObjectProperties(XmlDocument document)
 		{
 			XmlElement dataObjectProperties = document.CreateElement("SignedDataObjectProperties", XadesSignature.XadesNamespaceUrl);
@@ -279,8 +293,8 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Check Xades signature
 		/// </summary>
-		/// <param name="resolver"></param>
-		/// <returns></returns>
+		/// <param name="resolver">Opens the referenced documents; without it, every document is reported invalid</param>
+		/// <returns>True if SignedInfo, the signing certificate binding, the signed properties and every document are valid</returns>
 		public bool CheckSignature(UriResolver resolver = null)
 		{
 			return CheckSignature(out X509Certificate2 certificate, resolver);
@@ -292,7 +306,6 @@ namespace OpenSBR.Xades
 		/// <param name="certificate">The signing certificate; null unless it verifies SignedInfo and matches the SigningCertificate property</param>
 		/// <param name="resolver">Opens the referenced files. The library never opens a URI from the signature itself:
 		/// without a resolver every referenced file is reported invalid.</param>
-		/// <returns></returns>
 		public bool CheckSignature(out X509Certificate2 certificate, UriResolver resolver = null)
 		{
 			certificate = null;
@@ -345,8 +358,6 @@ namespace OpenSBR.Xades
 		/// Bare RSAKeyValue/DSAKeyValue clauses are ignored on purpose: a key without a certificate identifies nobody, and
 		/// anyone can sign with a key of their own.
 		/// </summary>
-		/// <param name="keyInfo"></param>
-		/// <returns></returns>
 		private IEnumerable<KeyValuePair<AsymmetricAlgorithm, X509Certificate2>> GetPublicKeys(KeyInfo keyInfo)
 		{
 			foreach (KeyInfoClause clause in keyInfo)

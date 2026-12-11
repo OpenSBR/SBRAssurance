@@ -11,6 +11,9 @@ using System.Xml;
 
 namespace OpenSBR.Xades
 {
+	/// <summary>
+	/// The XAdES SignedSignatureProperties: signing time, signing certificate reference and signature policy.
+	/// </summary>
 	public class XadesSignatureProperties
 	{
 		private DateTime _signingTime;
@@ -26,8 +29,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Create signature properties from existing document
 		/// </summary>
-		/// <param name="element"></param>
-		/// <param name="nsm"></param>
 		internal XadesSignatureProperties(XmlElement element, XmlNamespaceManager nsm)
 		{
 			// read from xml
@@ -119,24 +120,31 @@ namespace OpenSBR.Xades
 			set { _signingTime = value; }
 		}
 
+		/// <summary>Identifier of the signature policy, for example urn:sbr:signature-policy:xml:2.0</summary>
 		public string PolicyId
 		{
 			get { return _policyId; }
 			set { _policyId = value; }
 		}
 
+		/// <summary>Transforms applied to the policy document before its digest is computed, as the policy prescribes</summary>
 		public TransformChain PolicyTransformChain
 		{
 			get { return _policyTransformChain; }
 			set { _policyTransformChain = value; }
 		}
 
+		/// <summary>Digest algorithm URI of the policy digest</summary>
 		public string PolicyDigestMethod
 		{
 			get { return _policyDigestMethod; }
 			set { _policyDigestMethod = value; }
 		}
 
+		/// <summary>
+		/// Digest of the policy document. Required for signing: the library never downloads a policy. When checking, compare
+		/// it with a policy you have pinned yourself.
+		/// </summary>
 		public byte[] PolicyDigest
 		{
 			get { return _policyDigest; }
@@ -146,17 +154,14 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Update hash value from stream
 		/// </summary>
-		/// <param name="stream"></param>
 		public void UpdateHash(Stream stream)
 		{
 			_policyDigest = XadesUtils.CalculateHash(stream, _policyTransformChain, _policyDigestMethod);
 		}
 
 		/// <summary>
-		/// Create <SignedSignatureProperties>
+		/// Create <c>SignedSignatureProperties</c>
 		/// </summary>
-		/// <param name="document"></param>
-		/// <returns></returns>
 		internal XmlElement CreateXadesSignatureProperties(XmlDocument document, X509Certificate2 certificate)
 		{
 			XmlElement signatureProperties = document.CreateElement("SignedSignatureProperties", XadesSignature.XadesNamespaceUrl);
@@ -215,8 +220,6 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Check signature policy hash
 		/// </summary>
-		/// <param name="stream"></param>
-		/// <returns></returns>
 		public bool CheckDigest(Stream stream)
 		{
 			byte[] digest = XadesUtils.CalculateHash(stream, _policyTransformChain, _policyDigestMethod);

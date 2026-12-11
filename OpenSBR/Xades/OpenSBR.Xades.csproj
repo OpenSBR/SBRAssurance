@@ -14,6 +14,7 @@
     <TargetFrameworkProfile />
     <!-- C# syntax newer than the .NET Framework default (7.3); language features only, no newer runtime needed -->
     <LangVersion>latest</LangVersion>
+    <DocumentationFile>bin\$(Configuration)\OpenSBR.Xades.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -51,6 +52,7 @@
     <Compile Include="XadesUtils.cs" />
     <Compile Include="XmlDsig\XmlDsigFilterTransform.cs" />
     <Compile Include="XmlDsig\XmlDsigNodeListFix.cs" />
+    <Compile Include="XmlDsig\XmlDsigPrunedDocument.cs" />
     <Compile Include="XmlDsig\XmlDsigTransforms.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
