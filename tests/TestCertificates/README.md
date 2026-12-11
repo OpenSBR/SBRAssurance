@@ -3,7 +3,7 @@
 > **Warning:** the private keys of every certificate in this folder are published in this repository.
 > Never install `root-ca-g1.cer` in a Trusted Root store on a machine used for real signing, and never use these certificates to sign real documents.
 
-All `.pfx` files use the password `OpenSBR-test-only`. The files are PKCS#12, PBES2 with AES-256/SHA-256. They load on .NET Framework 4.6.2 (Windows 10 1709 or later).
+All `.pfx` files use the password `OpenSBR-test-only`. The files are PKCS#12, PBES2 with AES-256/SHA-256. They load on .NET Framework 4.8 (Windows 10 1709 or later).
 
 ## Hierarchy
 

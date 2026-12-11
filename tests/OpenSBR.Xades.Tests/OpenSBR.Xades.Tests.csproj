@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Tests for the library and the app's UI-free classes, on .NET Framework 4.6.2.
-    xUnit v2 is used because xUnit v3 requires net472 or later.
+    Tests for the library and the app's UI-free classes, on .NET Framework 4.8.
+    xUnit v2; moving to xUnit v3 (supported from .NET Framework 4.7.2) can follow separately.
   -->
   <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>

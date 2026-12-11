@@ -1,8 +1,11 @@
-Current version: 1.2.1 (.NET Framework). The next version is [SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2).
+Current version: 1.3 (.NET Framework 4.8). The next version is [SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2).
 
 # Versions
 - **This repository:** the .NET Framework version of the library and the desktop tool. It receives security and compatibility fixes.
 - **[SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2):** the next version of the library and the tool, on current .NET, plus a command line tool for verification. New development (PKIoverheid G4, XAdES B-LTA) happens there.
+
+## Version 1.3 (December 2026)
+- Requires .NET Framework 4.8 instead of 4.6.2, whose support ends on 12 January 2027. No functional changes: signatures are byte-identical to those of 1.2.1.
 
 ## Version 1.2.1 (December 2026)
 - Signatures written with indentation or line breaks by other tools now verify (issue #2): whitespace in a signature is part of what was signed and is kept when the signature is read. Filter transforms with whitespace or comments between their XPath elements are read correctly.
@@ -48,7 +51,7 @@ The Microsoft utility CertReq can be used to create both certificates.
 The user interface should be considered a proof of concept and has minimal error handling. It has been made to support v1.0 of the Dutch SBR signature policy specifically and some assumptions have been made based on this.
 
 This project has a number of limitations and architecture choices:
-- .NET 4.6.2; this is required for support of RSA-SHA256 in XML signing
+- .NET Framework 4.8: included in Windows 10 version 1903 and later, Windows 11 and Windows Server 2022; it can be installed on older Windows versions that are still supported
 - .NET limitations:
   - The XMLDSig filter transform implemented in the library is built on default .NET components and therefore limited to XPath 1.0
   - Certain XPath filters result in incorrect output due to a bug in the .NET framework; a workaround is included in the library
