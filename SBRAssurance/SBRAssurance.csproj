@@ -14,6 +14,8 @@
     <WarningLevel>4</WarningLevel>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <TargetFrameworkProfile />
+    <!-- C# syntax newer than the .NET Framework default (7.3); language features only, no newer runtime needed -->
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -87,6 +89,11 @@
     <Compile Include="Utils.cs" />
     <Compile Include="Model\FileEntry.cs" />
     <Compile Include="Model\SignPolicy.cs" />
+    <Compile Include="Model\SignPolicyException.cs" />
+    <Compile Include="Model\SignPolicyReference.cs" />
+    <Compile Include="DragDropExtensions.cs" />
+    <Compile Include="Verification\CertificateValidator.cs" />
+    <Compile Include="Verification\SignatureVerifier.cs" />
     <Compile Include="Properties\AssemblyInfo.cs">
       <SubType>Code</SubType>
     </Compile>
@@ -102,6 +109,10 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Settings.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Local copies of the signature policies; their digests are pinned in Settings.xml -->
+    <Content Include="Policies\*.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

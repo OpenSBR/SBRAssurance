@@ -61,3 +61,13 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Certificates and keys must never get line-ending conversion
+*.pfx binary
+*.cer binary
+
+# Test inputs and golden outputs are compared byte for byte: no line-ending conversion
+tests/TestData/** -text
+tests/OpenSBR.Xades.Tests/Golden/** -text
+# Shipped signature policies: their digest is pinned in Settings.xml, so the bytes must not change
+SBRAssurance/Policies/** -text

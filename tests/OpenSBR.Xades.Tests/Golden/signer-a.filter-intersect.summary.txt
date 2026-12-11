@@ -1,0 +1,40 @@
+CanonicalizationMethod: http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+SignatureMethod: http://www.w3.org/2001/04/xmldsig-more#rsa-sha256
+SigningTime: 2026-12-10T12:00:00
+X509IssuerName: CN=OpenSBR TEST Issuing CA - G1, O=OpenSBR TEST ONLY - NOT FOR PRODUCTION, C=NL
+X509SerialNumber: 34784419729695855966531441567273056257
+SigPolicyId: urn:sbr:signature-policy:xml:2.0
+SigPolicyHash: sVHhN1eqNH/PZ1B6h//ehyC1OwRQOrz/tJ3ZYaRrBgA=
+
+Reference URI=#signed-properties Type=http://uri.etsi.org/01903#SignedProperties
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue JV0YzBHahgLsEloWkdU4ZKt4fXCuLmk/MVpVTfCH1Ww=
+
+Reference URI=instance.xbrl
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    intersect: /xbrli:xbrl/*[not(local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact')] | //comment()[not(local-name(..)='DocumentAdoptionStatus' or local-name(..)='DocumentAdoptionDate' or local-name(..)='EmailAddressContact')]
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue Ni2qsxCoVT4YvCbRXKih+H5S1yE1v/TV0R7Nh/2fH7E=
+
+Reference URI=linkbase.xml
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    intersect: /xbrli:xbrl/*[not(local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact')] | //comment()[not(local-name(..)='DocumentAdoptionStatus' or local-name(..)='DocumentAdoptionDate' or local-name(..)='EmailAddressContact')]
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue WRvCg8jTM+Jiw4qesSUzdgqNH7zyzkFctt09YAR7zLw=
+
+Reference URI=schema.xsd
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    intersect: /xbrli:xbrl/*[not(local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact')] | //comment()[not(local-name(..)='DocumentAdoptionStatus' or local-name(..)='DocumentAdoptionDate' or local-name(..)='EmailAddressContact')]
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue tjSP1i4ApPFHj1Y2lRixNJ/muo7VUtjwwhk5+6qBTuQ=
+
+Reference URI=plain.xml
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    intersect: /xbrli:xbrl/*[not(local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact')] | //comment()[not(local-name(..)='DocumentAdoptionStatus' or local-name(..)='DocumentAdoptionDate' or local-name(..)='EmailAddressContact')]
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue 3HmgIqgUe17laKfqgq8SUa04BXSEYvO5g+RvYyl88ws=

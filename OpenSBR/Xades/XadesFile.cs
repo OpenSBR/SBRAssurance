@@ -1,9 +1,10 @@
 ﻿using System;
 using System.IO;
-using System.Net;
-using System.Reflection;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Security.Cryptography.Xml;
 using System.Xml;
+using System.Xml.XPath;
 
 namespace OpenSBR.Xades
 {
@@ -32,11 +33,12 @@ namespace OpenSBR.Xades
 		/// <param name="uri"></param>
 		/// <param name="transformChain"></param>
 		/// <param name="digestMethod"></param>
+		/// <param name="digestMethod">Digest algorithm URI; null for SHA-256</param>
 		public XadesFile(string uri, TransformChain transformChain, string digestMethod)
 		{
 			_uri = uri;
 			_transformChain = transformChain;
-			_digestMethod = SignedXml.XmlDsigSHA256Url;
+			_digestMethod = digestMethod ?? SignedXml.XmlDsigSHA256Url;     // was always SHA-256 (B08a)
 		}
 
 		/// <summary>
@@ -104,13 +106,18 @@ namespace OpenSBR.Xades
 		/// </summary>
 		/// <param name="resolver"></param>
 		/// <returns></returns>
-		internal Reference GetReference(XadesSignature.UriResolver resolver = null)
+		/// <param name="resolver">Opens the document; the library never opens the URI itself</param>
+		/// <param name="stream">The opened document; the caller disposes it after the signature is computed</param>
+		/// <exception cref="InvalidOperationException">No resolver, or the resolver returned no stream</exception>
+		internal Reference GetReference(XadesSignature.UriResolver resolver, out Stream stream)
 		{
-			Stream stream = (resolver != null) ? resolver(_uri) : null;
-			Reference reference = (stream != null) ? new Reference(stream) : new Reference(_uri);
+			stream = resolver?.Invoke(_uri);
+			if (stream == null)
+				throw new InvalidOperationException($"No content for '{_uri}': pass a resolver that opens the documents to sign");
+			Reference reference = new Reference(stream);
 
 			reference.Uri = Uri.EscapeDataString(_uri);
-			reference.TransformChain = _transformChain;
+			reference.TransformChain = XmlDsigTransforms.Clone(_transformChain) ?? new TransformChain();     // copy: transforms keep state (B09)
 			reference.DigestMethod = _digestMethod ?? SignedXml.XmlDsigSHA256Url;
 			reference.Id = _id;
 
@@ -180,8 +187,13 @@ namespace OpenSBR.Xades
 		/// <param name="nsm"></param>
 		internal void ParseProperties(XmlElement element, XmlNamespaceManager nsm)
 		{
+			// The id comes from the signature: compared in code, not put into an XPath expression (a quote broke parsing)
+			string objectReference = $"#{_id}";
+
 			// data object format
-			XmlElement objectFormat = element.SelectSingleNode($"xades:SignedDataObjectProperties/xades:DataObjectFormat[@ObjectReference='#{_id}']", nsm) as XmlElement;
+			XmlElement objectFormat = element.SelectNodes("xades:SignedDataObjectProperties/xades:DataObjectFormat", nsm)
+				.OfType<XmlElement>()
+				.FirstOrDefault(x => x.GetAttribute("ObjectReference") == objectReference);
 
 			_description = objectFormat.GetInnerText("xades:Description", nsm);
 
@@ -191,7 +203,9 @@ namespace OpenSBR.Xades
 			_encoding = objectFormat.GetInnerText("xades:Encoding", nsm);
 
 			// commitment type indication
-			XmlElement commitmentTypeIndication = element.SelectSingleNode($"xades:SignedDataObjectProperties/xades:CommitmentTypeIndication[xades:ObjectReference='#{_id}']", nsm) as XmlElement;
+			XmlElement commitmentTypeIndication = element.SelectNodes("xades:SignedDataObjectProperties/xades:CommitmentTypeIndication", nsm)
+				.OfType<XmlElement>()
+				.FirstOrDefault(x => x.SelectNodes("xades:ObjectReference", nsm).OfType<XmlElement>().Any(y => y.InnerText == objectReference));
 
 			_commitmentTypeId = commitmentTypeIndication.GetInnerText("xades:CommitmentTypeId/xades:Identifier", nsm);
 		}
@@ -203,20 +217,27 @@ namespace OpenSBR.Xades
 		/// <returns></returns>
 		internal bool CheckDigest(XadesSignature.UriResolver resolver)
 		{
+			// The URI comes from the (untrusted) signature: only the caller's resolver may open it. Opening it here would let a
+			// signature make the verifier read local files, network shares or URLs.
+			if (resolver == null)
+			{
+				_isValid = false;
+				return false;
+			}
+
 			try
 			{
-				Stream stream;
-				if (resolver != null)
-					stream = resolver(_uri);
-				else
-					using (WebClient wc = new WebClient())
-						stream = wc.OpenRead(_uri);
-
-				byte[] digest = XadesUtils.CalculateHash(stream, _transformChain, _digestMethod);
-				_isValid = XadesUtils.DigestEqual(digest, _reference.DigestValue);
+				using (Stream stream = resolver(_uri))
+				{
+					byte[] digest = XadesUtils.CalculateHash(stream, _transformChain, _digestMethod);
+					_isValid = XadesUtils.DigestEqual(digest, _reference.DigestValue);
+				}
 			}
-			catch (Exception)
+			catch (Exception ex) when (ex is CryptographicException || ex is IOException || ex is XmlException || ex is XPathException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is InvalidOperationException)
 			{
+				// document missing (resolver returned null: "Invalid data type"), unreadable, not XML for an XML transform,
+				// an XPath in a transform that can't be evaluated (B11), or an unknown digest/transform algorithm:
+				// the reference can't be confirmed
 				_isValid = false;
 			}
 			return _isValid;

@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Serialization;
+using OpenSBR.Xades;
 
 namespace SBRAssurance.Model
 {
@@ -36,7 +37,8 @@ namespace SBRAssurance.Model
 			foreach (XmlElement xmlElement in element.ChildNodes)
 			{
 				string attribute = xmlElement.GetAttribute("Algorithm");
-				Transform transform = CryptoConfig.CreateFromName(attribute) as Transform;
+				// Not CryptoConfig: not every runtime resolves the C14N URIs there, which would silently drop the transform
+				Transform transform = XmlDsigTransforms.Create(attribute);
 				if (transform != null)
 				{
 					transform.LoadInnerXml(xmlElement.ChildNodes);

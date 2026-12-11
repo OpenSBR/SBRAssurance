@@ -60,8 +60,11 @@ namespace OpenSBR.Xades
 		/// <param name="signatureStream"></param>
 		public XadesSignature(Stream signatureStream)
 		{
+			// untrusted input: no DTD (entity expansion, external entities) and no resolver (B08d)
 			XmlDocument document = new XmlDocument();
-			document.Load(signatureStream);
+			XmlReaderSettings readerSettings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+			using (XmlReader reader = XmlReader.Create(signatureStream, readerSettings))
+				document.Load(reader);
 			_signedXml = new SignedXml(document);
 			_signedXml.LoadXml(document.DocumentElement);
 
@@ -76,9 +79,11 @@ namespace OpenSBR.Xades
 			Files = new List<XadesFile>();
 			foreach (Reference reference in _signedXml.SignedInfo.References)
 			{
-				if (reference.Type == XadesSignature.XadesReferenceType && reference.Uri[0] == '#')
+				// an empty URI crashed the parser (B08b); the id is compared in code, not put into an XPath expression
+				if (reference.Type == XadesSignature.XadesReferenceType && !string.IsNullOrEmpty(reference.Uri) && reference.Uri[0] == '#')
 				{
-					XmlElement signedProperties = document.SelectSingleNode($"//xades:SignedProperties[@Id='{reference.Uri.Substring(1)}']", nsm) as XmlElement;
+					string id = reference.Uri.Substring(1);
+					XmlElement signedProperties = document.SelectNodes("//xades:SignedProperties", nsm).OfType<XmlElement>().FirstOrDefault(x => x.GetAttribute("Id") == id);
 					if (signedProperties != null)
 					{
 						_signedProperties = signedProperties;
@@ -131,6 +136,26 @@ namespace OpenSBR.Xades
 		public bool ValidSignedProperties { get; private set; }
 
 		/// <summary>
+		/// Flag indicating whether a certificate in KeyInfo that verifies SignedInfo also matches the Xades SigningCertificate
+		/// property (certificate digest and serial number) after the last call to CheckSignature
+		/// </summary>
+		public bool ValidSigningCertificate { get; private set; }
+
+		/// <summary>
+		/// All certificates in KeyInfo of a parsed signature (signer and any chain certificates the signer included).
+		/// KeyInfo isn't signed: use these only as candidates for chain building, never as trust anchors.
+		/// </summary>
+		public IReadOnlyList<X509Certificate2> KeyInfoCertificates
+		{
+			get
+			{
+				if (_signedXml == null)
+					return Array.Empty<X509Certificate2>();
+				return _signedXml.KeyInfo.OfType<KeyInfoX509Data>().SelectMany(x => x.Certificates.OfType<X509Certificate2>()).ToList().AsReadOnly();
+			}
+		}
+
+		/// <summary>
 		/// Create Xades signature of the included files
 		/// </summary>
 		/// <param name="certificate"></param>
@@ -165,19 +190,32 @@ namespace OpenSBR.Xades
 			signedXml.AddReference(signedPropertiesReference);
 			signedXml.Signature.Id = XadesSignature.XadesSignatureRootId;
 
-			// add reference for each file
-			foreach (XadesFile file in Files)
-				signedXml.AddReference(file.GetReference(resolver));
+			// add reference for each file; the documents are read during ComputeSignature and closed afterwards (B08e)
+			List<Stream> documentStreams = new List<Stream>();
+			XmlElement root;
+			try
+			{
+				foreach (XadesFile file in Files)
+				{
+					signedXml.AddReference(file.GetReference(resolver, out Stream documentStream));
+					documentStreams.Add(documentStream);
+				}
 
-			// set key
-			KeyInfo keyInfo = new KeyInfo();
-			keyInfo.AddClause(new KeyInfoX509Data(certificate));
-			signedXml.SigningKey = certificate.GetRSAPrivateKey();
-			signedXml.KeyInfo = keyInfo;
+				// set key
+				KeyInfo keyInfo = new KeyInfo();
+				keyInfo.AddClause(new KeyInfoX509Data(certificate));
+				signedXml.SigningKey = certificate.GetRSAPrivateKey();
+				signedXml.KeyInfo = keyInfo;
 
-			// calculate signature
-			signedXml.ComputeSignature();
-			XmlElement root = signedXml.GetXml();
+				// calculate signature
+				signedXml.ComputeSignature();
+				root = signedXml.GetXml();
+			}
+			finally
+			{
+				foreach (Stream documentStream in documentStreams)
+					documentStream.Dispose();
+			}
 
 			return new MemoryStream(Encoding.UTF8.GetBytes(document.CreateXmlDeclaration("1.0", "UTF-8", null).OuterXml + root.OuterXml));
 		}
@@ -249,8 +287,9 @@ namespace OpenSBR.Xades
 		/// <summary>
 		/// Check Xades signature
 		/// </summary>
-		/// <param name="certificate"></param>
-		/// <param name="resolver"></param>
+		/// <param name="certificate">The signing certificate; null unless it verifies SignedInfo and matches the SigningCertificate property</param>
+		/// <param name="resolver">Opens the referenced files. The library never opens a URI from the signature itself:
+		/// without a resolver every referenced file is reported invalid.</param>
 		/// <returns></returns>
 		public bool CheckSignature(out X509Certificate2 certificate, UriResolver resolver = null)
 		{
@@ -262,13 +301,18 @@ namespace OpenSBR.Xades
 			// find appropriate public key and verify signature
 			MethodInfo checkSignedInfo = typeof(SignedXml).GetMethod("CheckSignedInfo", BindingFlags.NonPublic | BindingFlags.Instance, null, new Type[] { typeof(AsymmetricAlgorithm) }, null);
 
-			// find certificate
+			// find the certificate: its key must verify SignedInfo, and (because KeyInfo isn't signed) it must match the signed
+			// XAdES SigningCertificate property; otherwise a different certificate for the same key could be substituted
 			ValidSignedInfo = false;
+			ValidSigningCertificate = false;
 			foreach (KeyValuePair<AsymmetricAlgorithm, X509Certificate2> algInfo in GetPublicKeys(_signedXml.KeyInfo))
 			{
-				if ((bool)checkSignedInfo.Invoke(_signedXml, new object[] { algInfo.Key }))
+				if (!(bool)checkSignedInfo.Invoke(_signedXml, new object[] { algInfo.Key }))
+					continue;
+				ValidSignedInfo = true;
+				if (SignatureProperties != null && SignatureProperties.IsSigningCertificate(algInfo.Value))
 				{
-					ValidSignedInfo = true;
+					ValidSigningCertificate = true;
 					certificate = algInfo.Value;
 					break;
 				}
@@ -291,35 +335,28 @@ namespace OpenSBR.Xades
 			else
 				ValidSignedProperties = false;
 
-			return ValidSignedInfo && validReferences && ValidSignedProperties;
+			return ValidSignedInfo && ValidSigningCertificate && validReferences && ValidSignedProperties;
 		}
 
 		/// <summary>
-		/// Enumerate all public keys (with their certificate if available) in keyInfo
+		/// Enumerate the public keys of the certificates in keyInfo.
+		/// Bare RSAKeyValue/DSAKeyValue clauses are ignored on purpose: a key without a certificate identifies nobody, and
+		/// anyone can sign with a key of their own.
 		/// </summary>
 		/// <param name="keyInfo"></param>
 		/// <returns></returns>
 		private IEnumerable<KeyValuePair<AsymmetricAlgorithm, X509Certificate2>> GetPublicKeys(KeyInfo keyInfo)
 		{
-			System.Collections.IEnumerator enumerator = keyInfo.GetEnumerator();
-			while (enumerator.MoveNext())
+			foreach (KeyInfoClause clause in keyInfo)
 			{
-				KeyInfoX509Data keyInfoX509Data = enumerator.Current as KeyInfoX509Data;
-				if (keyInfoX509Data != null)
-					foreach (X509Certificate2 certificate in keyInfoX509Data.Certificates)
-					{
-						AsymmetricAlgorithm asyncAlg = (AsymmetricAlgorithm)certificate.GetRSAPublicKey() ?? (AsymmetricAlgorithm)certificate.GetDSAPublicKey() ?? (AsymmetricAlgorithm)certificate.GetECDsaPublicKey();
-						if (asyncAlg != null)
-							yield return new KeyValuePair<AsymmetricAlgorithm, X509Certificate2>(asyncAlg, certificate);
-					}
-
-				RSAKeyValue rSAKeyValue = enumerator.Current as RSAKeyValue;
-				if (rSAKeyValue != null)
-					yield return new KeyValuePair<AsymmetricAlgorithm, X509Certificate2>(rSAKeyValue.Key, null);
-
-				DSAKeyValue dSAKeyValue = enumerator.Current as DSAKeyValue;
-				if (dSAKeyValue != null)
-					yield return new KeyValuePair<AsymmetricAlgorithm, X509Certificate2>(dSAKeyValue.Key, null);
+				if (!(clause is KeyInfoX509Data keyInfoX509Data))
+					continue;
+				foreach (X509Certificate2 certificate in keyInfoX509Data.Certificates)
+				{
+					AsymmetricAlgorithm asyncAlg = (AsymmetricAlgorithm)certificate.GetRSAPublicKey() ?? (AsymmetricAlgorithm)certificate.GetDSAPublicKey() ?? (AsymmetricAlgorithm)certificate.GetECDsaPublicKey();
+					if (asyncAlg != null)
+						yield return new KeyValuePair<AsymmetricAlgorithm, X509Certificate2>(asyncAlg, certificate);
+				}
 			}
 		}
 	}

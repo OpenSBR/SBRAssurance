@@ -1,4 +1,17 @@
-Current version: 1.0
+Current version: 1.2 (.NET Framework). The next version is [SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2).
+
+# Versions
+- **This repository:** the .NET Framework version of the library and the desktop tool. It receives security and compatibility fixes.
+- **[SBRAssuranceV2](https://github.com/OpenSBR/SBRAssuranceV2):** the next version of the library and the tool, on current .NET, plus a command line tool for verification. New development (PKIoverheid G4, XAdES B-LTA) happens there.
+
+## Security update 1.2 (December 2026)
+Version 1.2 fixes weaknesses in signature verification. Update the library and the tool; signatures made with earlier versions remain valid. The bugs and the behaviour now are described in [tests/KNOWN-BUGS.md](tests/KNOWN-BUGS.md). Changes that affect users of the library:
+- Only certificates in the signature are used to verify it, and the certificate must match the signed `SigningCertificate` reference.
+- `CheckSignature` without a resolver no longer opens files or URLs named in the signature; every referenced document is reported invalid.
+- Signature policies are no longer downloaded. The tool ships a copy of each policy with a pinned digest (`Settings.xml`, `Policies/`). `XadesSignatureProperties.UpdateHash(string)` and `CheckDigest(string)` are removed; `CreateSignature` requires a policy digest.
+- The tool checks the revocation status of the signing certificate (CRL/OCSP).
+- The signing time is written as before (local time, no timezone), and is now read independently of the PC's regional settings.
+
 # Introduction
 Standard Business Reporting is a Dutch program, which applies technical and semantical standards to reduce the administrative burden for businesses.
 Key components of SBR are the reporting standard XBRL, system-to-system filing and a public-private partnership.

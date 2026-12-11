@@ -1,0 +1,32 @@
+CanonicalizationMethod: http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+SignatureMethod: http://www.w3.org/2001/04/xmldsig-more#rsa-sha256
+SigningTime: 2026-12-10T12:00:00
+X509IssuerName: CN=OpenSBR TEST Issuing CA - G1, O=OpenSBR TEST ONLY - NOT FOR PRODUCTION, C=NL
+X509SerialNumber: 34784419729695855966531441567273056257
+SigPolicyId: urn:sbr:signature-policy:xml:2.0
+SigPolicyHash: sVHhN1eqNH/PZ1B6h//ehyC1OwRQOrz/tJ3ZYaRrBgA=
+
+Reference URI=#signed-properties Type=http://uri.etsi.org/01903#SignedProperties
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue JV0YzBHahgLsEloWkdU4ZKt4fXCuLmk/MVpVTfCH1Ww=
+
+Reference URI=instance.xbrl
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue 9EW2G602UXzHYoZGufQ/AhuAw5FNV7C1LlFBr06I3Zs=
+
+Reference URI=linkbase.xml
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue kJ1l+oagMZAD0h0AbJlZcBUPlvPRbHOk6QkwtjfNt5A=
+
+Reference URI=schema.xsd
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue Aqyo8dRimh2jhQgo3vp7oNkOlhuKCWgH0lH1/7xd0sw=
+
+Reference URI=plain.xml
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue Y4SBo3gIsE9UsRxc/dwslOs0FkKw031/JngvwNJlk+c=

@@ -17,8 +17,13 @@
     </Transforms>
   </TransformSets>
   <PreferredLanguage>en</PreferredLanguage>
+  <!--
+    Signature policies: official URL (informational, never downloaded), the local copy shipped with the application (file,
+    relative to this file) and the pinned digest of that copy, computed with the policy's own digest algorithm and
+    transforms. A policy whose file doesn't match its digest is not offered for signing or accepted when checking.
+  -->
   <SignaturePolicies>
-    <SignaturePolicy>http://nltaxonomie.nl/sbr/signature_policy_schema/v2.0/SBR-signature-policy-v2.0.xml</SignaturePolicy>
+    <SignaturePolicy file="Policies/SBR-signature-policy-v2.0.xml" digest="sVHhN1eqNH/PZ1B6h//ehyC1OwRQOrz/tJ3ZYaRrBgA=">http://nltaxonomie.nl/sbr/signature_policy_schema/v2.0/SBR-signature-policy-v2.0.xml</SignaturePolicy>
     <!--<SignaturePolicy>http://nltaxonomie.nl/sbr/signature_policy_schema/v1.0/SBR-signature-policy-v1.0.xml</SignaturePolicy>-->
   </SignaturePolicies>
 </SBRAssuranceSettings>

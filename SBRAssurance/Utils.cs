@@ -1,10 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography.X509Certificates;
-using System.Windows;
 
 namespace SBRAssurance
 {
@@ -31,40 +28,32 @@ namespace SBRAssurance
 
 	public static class Extensions
 	{
+		/// <summary>
+		/// Open a local file, or an entry of a local zip file (file URI with the entry name as fragment).
+		/// Only local files are supported: the application never downloads documents or policies.
+		/// </summary>
+		/// <exception cref="NotSupportedException">The URI is not a file URI</exception>
 		public static Stream OpenRead(this Uri uri)
 		{
-			if (uri.IsFile)
-			{
-				if (!String.IsNullOrEmpty(uri.Fragment) && uri.GetComponents(UriComponents.Path, UriFormat.Unescaped).EndsWith(".zip", StringComparison.InvariantCultureIgnoreCase))
-				{
-					ZipArchive zip = ZipFile.OpenRead(uri.LocalPath);
-					return zip.GetEntry(uri.GetComponents(UriComponents.Fragment, UriFormat.Unescaped))?.Open();
-				}
-				else
-					return File.OpenRead(uri.LocalPath);
-			}
-			else
-			{
-				WebClient wc = new WebClient();
-				return wc.OpenRead(uri);
-			}
-		}
+			if (!uri.IsFile)
+				throw new NotSupportedException($"Only local files are supported, not {uri.Scheme} URIs");
 
-		public static IEnumerable<string> GetFiles(this DragEventArgs e)
-		{
-			if (e.Data != null)
+			if (!String.IsNullOrEmpty(uri.Fragment) && uri.GetComponents(UriComponents.Path, UriFormat.Unescaped).EndsWith(".zip", StringComparison.InvariantCultureIgnoreCase))
 			{
-				string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
-				if (files != null)
+				// copy the entry and close the archive; the archive was left open until garbage collection (B08e)
+				using (ZipArchive zip = ZipFile.OpenRead(uri.LocalPath))
 				{
-					foreach (string file in files)
-						yield return file;
-					yield break;
+					ZipArchiveEntry entry = zip.GetEntry(uri.GetComponents(UriComponents.Fragment, UriFormat.Unescaped));
+					if (entry == null)
+						return null;
+					MemoryStream copy = new MemoryStream();
+					using (Stream entryStream = entry.Open())
+						entryStream.CopyTo(copy);
+					copy.Position = 0;
+					return copy;
 				}
-				string uri = e.Data.GetData(DataFormats.StringFormat) as string;
-				if (uri != null)
-					yield return uri;
 			}
+			return File.OpenRead(uri.LocalPath);
 		}
 	}
 }

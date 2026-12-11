@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plain XML document (no XBRL) for OpenSBR.Xades baseline tests -->
+<report xmlns="urn:example:opensbr:test" version="1.0">
+  <title xml:lang="nl">Toelichting</title>
+  <section id="s1">
+    <paragraph>Attribute order and namespace declarations are normalized by C14N.</paragraph>
+    <empty/>
+    <data b="2" a="1">   whitespace kept   </data>
+  </section>
+</report>

@@ -12,6 +12,8 @@
     <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <TargetFrameworkProfile />
+    <!-- C# syntax newer than the .NET Framework default (7.3); language features only, no newer runtime needed -->
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -33,6 +35,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Numerics" />
     <Reference Include="System.Security" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
@@ -40,6 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="XadesCertificateReference.cs" />
     <Compile Include="XadesFile.cs" />
     <Compile Include="XadesExtension.cs" />
     <Compile Include="XadesSignature.cs" />
@@ -47,6 +51,7 @@
     <Compile Include="XadesUtils.cs" />
     <Compile Include="XmlDsig\XmlDsigFilterTransform.cs" />
     <Compile Include="XmlDsig\XmlDsigNodeListFix.cs" />
+    <Compile Include="XmlDsig\XmlDsigTransforms.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

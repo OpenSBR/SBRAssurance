@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictitious test instance for OpenSBR.Xades baseline tests. Not real company data. -->
+<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:td="http://www.example.org/opensbr/test/data" xml:lang="nl">
+  <link:schemaRef xlink:type="simple" xlink:href="schema.xsd"/>
+  <xbrli:context id="FY2025">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.kvk.nl/kvk-id">00000000</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FY2025i">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.kvk.nl/kvk-id">00000000</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-12-31</xbrli:instant>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:unit id="EUR">
+    <xbrli:measure>iso4217:EUR</xbrli:measure>
+  </xbrli:unit>
+  <!-- Document information: adoption status and contact details are removed by the filter transform sets -->
+  <td:DocumentAdoptionStatus contextRef="FY2025">Nee</td:DocumentAdoptionStatus>
+  <td:DocumentAdoptionDate contextRef="FY2025">2026-05-31</td:DocumentAdoptionDate>
+  <td:EmailAddressContact contextRef="FY2025"><!-- comment inside a removed element -->info@example.org</td:EmailAddressContact>
+  <td:EmailAddressFull contextRef="FY2025">jaarrekening@example.org</td:EmailAddressFull>
+  <td:LegalEntityName contextRef="FY2025">Voorbeeld Testbedrijf B.V.</td:LegalEntityName>
+  <td:LegalEntityRegisteredOffice contextRef="FY2025" xml:lang="en">Utrecht, the Netherlands</td:LegalEntityRegisteredOffice>
+  <td:DocumentTitle contextRef="FY2025" xml:space="preserve">  Jaarrekening   2025  </td:DocumentTitle>
+  <td:Revenue contextRef="FY2025" unitRef="EUR" decimals="0">1250000</td:Revenue>
+  <td:Equity contextRef="FY2025i" unitRef="EUR" decimals="0">430000</td:Equity>
+  <td:Notes contextRef="FY2025">Special characters: &lt; &gt; &amp; " ' é ü ß €</td:Notes>
+  <!-- end of instance -->
+</xbrli:xbrl>

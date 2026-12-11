@@ -191,6 +191,8 @@ ClientBin/
 *.dbproj.schemaview
 *.jfm
 *.pfx
+# TEST-ONLY certificates with published private keys (see tests/TestCertificates/README.md)
+!tests/TestCertificates/*.pfx
 *.publishsettings
 node_modules/
 orleans.codegen.cs
@@ -259,3 +261,5 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
+# Golden-file test output that differs from the committed golden file
+*.received.*

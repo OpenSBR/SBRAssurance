@@ -11,6 +11,8 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography.Xml;
+using System.Threading.Tasks;
+using SBRAssurance.Verification;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -30,10 +32,23 @@ namespace SBRAssurance
 			XadesSignature.Init();
 			Settings = Settings.Load();
 
-			// read policies
+			// read the local policy copies and check them against their pinned digests (never downloaded);
+			// a policy that can't be used is left out and reported once the window is shown
 			Policies = new ObservableCollection<SignPolicy>();
-			foreach (string url in Settings.PolicyURLs)
-				Policies.Add(new SignPolicy(url, Settings.PreferredLanguage));
+			List<string> policyErrors = new List<string>();
+			foreach (SignPolicyReference reference in Settings.SignaturePolicies)
+			{
+				try
+				{
+					Policies.Add(Model.SignPolicy.Load(reference, Settings.PreferredLanguage));     // qualified: the SignPolicy property hides the type
+				}
+				catch (SignPolicyException ex)
+				{
+					policyErrors.Add(ex.Message);
+				}
+			}
+			if (policyErrors.Count > 0)
+				Loaded += (sender, e) => MessageBox.Show(this, $"These signature policies can't be used:\r\n\r\n{string.Join("\r\n\r\n", policyErrors)}", "Signature policies");
 			Files = new ObservableCollection<FileEntry>();
 			CertificateList = new ObservableCollection<X509Certificate2>(Utils.GetCertificates(Settings.AllowAllCertificates).OfType<X509Certificate2>());
 
@@ -72,7 +87,7 @@ namespace SBRAssurance
 		// Enable signature creation only if files in list, with commitment ype set and none of type signature or unknown
 		public bool SignEnable
 		{
-			get { return Files.Count > 0 && !Files.Any(x => x.Type == FileType.Signature || x.Type == FileType.NotFound) && !Files.Any(x => x.CommitmentType == null); }
+			get { return SelectedPolicy != null && Files.Count > 0 && !Files.Any(x => x.Type == FileType.Signature || x.Type == FileType.NotFound) && !Files.Any(x => x.CommitmentType == null); }
 		}
 
 		// Enable choices only if no signature in file list
@@ -277,7 +292,7 @@ namespace SBRAssurance
 				xadesSignature.SignatureProperties.PolicyId = SelectedPolicy.Id;
 				xadesSignature.SignatureProperties.PolicyTransformChain = SelectedPolicy.TransformChain;
 				xadesSignature.SignatureProperties.PolicyDigestMethod = SelectedPolicy.PolicyDigest;
-				xadesSignature.SignatureProperties.UpdateHash(SelectedPolicy.URL);
+				xadesSignature.SignatureProperties.PolicyDigest = SelectedPolicy.Digest;     // pinned, checked at startup
 
 				// set signature method
 				xadesSignature.CanonicalizationMethod = SignedXml.XmlDsigC14NWithCommentsTransformUrl;
@@ -319,92 +334,100 @@ namespace SBRAssurance
 		/// <summary>
 		/// Set view to signing or checking mode
 		/// </summary>
-		private void UpdateViewState()
+		private int _verificationVersion;
+
+		private async void UpdateViewState()
 		{
-			Cursor lastCursor = Cursor;
-			Cursor = Cursors.Wait;
+			int version = ++_verificationVersion;
 
 			// Set check view if signature present in file list; otherwise sign view
-			IEnumerable<FileEntry> signatureFiles = Files.Where(x => x.Type == FileType.Signature);
-			_inCheckingMode = signatureFiles.Count() == 1;
+			List<FileEntry> signatureFiles = Files.Where(x => x.Type == FileType.Signature).ToList();
+			_inCheckingMode = signatureFiles.Count == 1;
 			NotifyChange("SignItemVisibility");
 			NotifyChange("CheckItemVisibility");
 
-			if (_inCheckingMode)
-			{
-				try
-				{
-					// check signature
-					XadesSignature signature = new XadesSignature(signatureFiles.First().Uri.OpenRead());
-					X509Certificate2 certificate;
-					SignatureIsValid = signature.CheckSignature(out certificate, ResolveUri);
-
-					// check signature properties (if present)
-					if (signature.SignatureProperties != null)
-					{
-						SignPolicy policy = Policies.SingleOrDefault(x => x.Id == signature.SignatureProperties.PolicyId);
-						SignPolicy = signature.SignatureProperties.PolicyId;
-						SignPolicyIsValid = policy != null && signature.SignatureProperties.CheckDigest(policy.URL);
-					}
-					else
-						SignPolicyIsValid = false;
-
-					// update flags in file list and add entries for missing files
-					foreach (XadesFile xadesFile in signature.Files)
-					{
-						FileEntry fe = Files.SingleOrDefault(x => x.Name == xadesFile.URI);
-						if (fe == null)
-						{
-							fe = new FileEntry(xadesFile.URI);
-							Files.Add(fe);
-						}
-						fe.CommitmentTypeId = xadesFile.CommitmentTypeId;
-						fe.IsValid = xadesFile.IsValid;
-					}
-					// set state for signature file
-					foreach (FileEntry fe in Files.Where(x => !signature.Files.Any(y => y.URI == x.Name)))
-						fe.IsValid = fe.Type == FileType.Signature ? (bool?)(signature.ValidSignedInfo && signature.ValidSignedProperties) : null;
-
-					// check certificate
-					SignCert = certificate;
-					if (certificate != null)
-					{
-						X509Chain chain = new X509Chain();
-						chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-						//chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
-						SignCertIsValid = chain.Build(certificate);
-						SignCertError = (SignCertIsValid == false) ? chain.ChainStatus?.First().StatusInformation.Trim() : null;
-						SignCACert = chain.ChainElements.OfType<X509ChainElement>().LastOrDefault(x => x.Certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(y => y.CertificateAuthority))?.Certificate;
-					}
-					else
-					{
-						SignCertIsValid = null;
-						SignCACert = null;
-						SignCertError = null;
-					}
-				}
-				catch (Exception)
-				{
-					SignatureIsValid = false;
-					SignPolicy = null;
-					SignPolicyIsValid = null;
-					SignCertIsValid = null;
-					SignCACert = null;
-					SignCertError = null;
-					foreach (FileEntry fe in Files)
-						fe.IsValid = null;
-
-					MessageBox.Show(this, "Invalid signature file format", "Error");
-				}
-			}
-			else
+			if (!_inCheckingMode)
 			{
 				// remove files that don't exist
 				for (int i = Files.Count - 1; i >= 0; i--)
 					if (Files[i].Uri == null)
 						Files.RemoveAt(i);
+				Cursor = null;
+				return;
 			}
-			Cursor = lastCursor;
+
+			// Verify on a background thread: chain building fetches CRLs/OCSP responses and may take seconds.
+			// The resolver works on a snapshot, so it doesn't touch the (UI-bound) file list from that thread.
+			Uri signatureUri = signatureFiles[0].Uri;
+			Dictionary<string, Uri> documents = Files.Where(x => x.Uri != null && x.Type != FileType.Signature).GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.First().Uri);
+			List<SignPolicy> policies = Policies.ToList();
+			CertificateValidationOptions certificateOptions = new CertificateValidationOptions();
+			XadesSignature.UriResolver resolver = name => documents.TryGetValue(name, out Uri uri) ? uri.OpenRead() : null;
+
+			Cursor = Cursors.Wait;
+			SignatureVerificationResult result = null;
+			string error = null;
+			try
+			{
+				result = await Task.Run(() =>
+				{
+					using (Stream signatureStream = signatureUri.OpenRead())
+						return SignatureVerifier.Verify(signatureStream, policies, resolver, certificateOptions);
+				});
+			}
+			catch (Exception ex)
+			{
+				// Any exception from parsing untrusted input means the file isn't a signature this application can check;
+				// the parser can throw more than XmlException/CryptographicException on malformed XAdES (B08)
+				error = $"{ex.GetType().Name}: {ex.Message}";
+			}
+
+			// a newer check was started while this one ran: its result wins
+			if (version != _verificationVersion)
+				return;
+			Cursor = null;
+
+			if (result == null)
+			{
+				SignatureIsValid = false;
+				SignPolicy = null;
+				SignPolicyIsValid = null;
+				SignCert = null;
+				SignCertIsValid = null;
+				SignCACert = null;
+				SignCertError = null;
+				foreach (FileEntry fe in Files)
+					fe.IsValid = null;
+
+				MessageBox.Show(this, $"Invalid signature file format\r\n\r\n{error}", "Error");
+				return;
+			}
+
+			SignatureIsValid = result.SignatureIsValid;
+			SignPolicy = result.PolicyId;
+			SignPolicyIsValid = result.PolicyIsValid;
+
+			// update flags in file list and add entries for missing files
+			foreach (FileVerificationResult file in result.Files)
+			{
+				FileEntry fe = Files.SingleOrDefault(x => x.Name == file.Name);
+				if (fe == null)
+				{
+					fe = new FileEntry(file.Name);
+					Files.Add(fe);
+				}
+				fe.CommitmentTypeId = file.CommitmentTypeId;
+				fe.IsValid = file.IsValid;
+			}
+			// set state for signature file
+			foreach (FileEntry fe in Files.Where(x => !result.Files.Any(y => y.Name == x.Name)))
+				fe.IsValid = fe.Type == FileType.Signature ? (bool?)result.SignatureFileIsValid : null;
+
+			// signing certificate: chain, validity period and revocation (null: revocation could not be checked)
+			SignCert = result.Certificate;
+			SignCertIsValid = result.CertificateValidation?.IsValid;
+			SignCACert = result.CertificateValidation?.CaCertificate;
+			SignCertError = result.CertificateValidation?.Error;
 		}
 
 		private Stream ResolveUri(string uri)

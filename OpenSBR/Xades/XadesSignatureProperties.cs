@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
-using System.Net;
+using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -33,13 +35,17 @@ namespace OpenSBR.Xades
 			// signing time
 			XmlElement signingTime = element.SelectSingleNode("xades:SignedSignatureProperties/xades:SigningTime", nsm) as XmlElement;
 			if (signingTime != null)
-				DateTime.TryParse(signingTime.InnerText, out _signingTime);
+				_signingTime = ParseSigningTime(signingTime.InnerText);
 
 			// signing certificate
+			List<XadesCertificateReference> signingCertificates = new List<XadesCertificateReference>();
 			foreach (XmlElement cert in element.SelectNodes("xades:SignedSignatureProperties/xades:SigningCertificate/xades:Cert", nsm))
 			{
-				// TODO: read certificate information and expose as public read-only array
+				XadesCertificateReference reference = XadesCertificateReference.Parse(cert, nsm);
+				if (reference != null)
+					signingCertificates.Add(reference);
 			}
+			SigningCertificates = signingCertificates.AsReadOnly();
 
 			// signature policy
 			XmlElement signaturePolicyId = element.SelectSingleNode("xades:SignedSignatureProperties/xades:SignaturePolicyIdentifier/xades:SignaturePolicyId", nsm) as XmlElement;
@@ -63,6 +69,50 @@ namespace OpenSBR.Xades
 			}
 		}
 
+		/// <summary>
+		/// The xades:Cert entries of the SigningCertificate property of a parsed signature (empty when creating a signature).
+		/// CheckSignature requires the signing certificate to match one of them.
+		/// </summary>
+		public IReadOnlyList<XadesCertificateReference> SigningCertificates { get; } = Array.Empty<XadesCertificateReference>();
+
+		/// <summary>True if the certificate matches one of the SigningCertificate entries</summary>
+		internal bool IsSigningCertificate(X509Certificate2 certificate)
+		{
+			return SigningCertificates.Any(x => x.Matches(certificate));
+		}
+
+		/// <summary>
+		/// xsd:dateTime as local time without a timezone, as this tool has always written it (ToString("s")) and as filed
+		/// signatures carry it; the receiving parties are known to accept this format. A UTC value is converted to local time
+		/// first, so the text has the same meaning as before; Local and Unspecified values are written as they are.
+		/// </summary>
+		internal static string FormatSigningTime(DateTime value)
+		{
+			DateTime local = value.Kind == DateTimeKind.Utc ? value.ToLocalTime() : value;
+			return local.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+		}
+
+		/// <summary>
+		/// Parse an xsd:dateTime independent of the current culture (B06). With a timezone the result is UTC; without one
+		/// (older signatures) it is Unspecified. Not a valid xsd:dateTime: default(DateTime).
+		/// </summary>
+		internal static DateTime ParseSigningTime(string text)
+		{
+			try
+			{
+				DateTime value = XmlConvert.ToDateTime(text.Trim(), XmlDateTimeSerializationMode.RoundtripKind);
+				return value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value;
+			}
+			catch (FormatException)
+			{
+				return default;
+			}
+		}
+
+		/// <summary>
+		/// Signing time claimed by the signer. Parsed signatures: UTC if the signature states a timezone, otherwise
+		/// Unspecified. When creating, the value is written as local time without a timezone (see FormatSigningTime).
+		/// </summary>
 		public DateTime SigningTime
 		{
 			get { return _signingTime; }
@@ -103,17 +153,6 @@ namespace OpenSBR.Xades
 		}
 
 		/// <summary>
-		/// Update hash value from document at URI
-		/// </summary>
-		/// <param name="uri"></param>
-		public void UpdateHash(string uri)
-		{
-			using (WebClient wc = new WebClient())
-				using (Stream stream = wc.OpenRead(uri))
-					UpdateHash(stream);
-		}
-
-		/// <summary>
 		/// Create <SignedSignatureProperties>
 		/// </summary>
 		/// <param name="document"></param>
@@ -124,9 +163,9 @@ namespace OpenSBR.Xades
 
 			// signing time
 			if (_signingTime.Ticks == 0)
-				_signingTime = DateTime.Now;
+				_signingTime = DateTime.UtcNow;
 			XmlElement signingTime = signatureProperties.CreateChild("SigningTime", XadesSignature.XadesNamespaceUrl);
-			signingTime.InnerText = _signingTime.ToString("s");
+			signingTime.InnerText = FormatSigningTime(_signingTime);
 
 			// signing certificate
 			XmlElement signingCertificate = signatureProperties.CreateChild("SigningCertificate", XadesSignature.XadesNamespaceUrl);
@@ -159,8 +198,10 @@ namespace OpenSBR.Xades
 				signaturePolicyId.AppendChild((XmlElement)getXmlInfo.Invoke(_policyTransformChain, new object[] { document, SignedXml.XmlDsigNamespaceUrl }));
 			}
 
+			// The policy is never downloaded here: the caller sets PolicyDigest, or calls UpdateHash(Stream) with a policy
+			// document it has obtained and verified itself
 			if (_policyDigest == null)
-				UpdateHash(_policyId);
+				throw new InvalidOperationException("The signature policy digest is not set; set PolicyDigest or call UpdateHash(Stream) first");
 
 			XmlElement sigPolicyHash = signaturePolicyId.CreateChild("SigPolicyHash", XadesSignature.XadesNamespaceUrl);
 			XmlElement digestMethod = sigPolicyHash.CreateChild("DigestMethod", SignedXml.XmlDsigNamespaceUrl);
@@ -180,18 +221,6 @@ namespace OpenSBR.Xades
 		{
 			byte[] digest = XadesUtils.CalculateHash(stream, _policyTransformChain, _policyDigestMethod);
 			return XadesUtils.DigestEqual(digest, _policyDigest);
-		}
-
-		/// <summary>
-		/// Check signature policy hash
-		/// </summary>
-		/// <param name="uri"></param>
-		/// <returns></returns>
-		public bool CheckDigest(string uri = null)
-		{
-			using (WebClient wc = new WebClient())
-				using (Stream stream = wc.OpenRead(uri ?? _policyId))
-					return CheckDigest(stream);
 		}
 	}
 }

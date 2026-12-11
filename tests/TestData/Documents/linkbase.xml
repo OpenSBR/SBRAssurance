@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictitious label linkbase for OpenSBR.Xades baseline tests -->
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xml="http://www.w3.org/XML/1998/namespace">
+  <link:labelLink xlink:type="extended" xlink:role="http://www.xbrl.org/2003/role/link">
+    <link:loc xlink:type="locator" xlink:href="schema.xsd#td_Revenue" xlink:label="td_Revenue"/>
+    <link:label xlink:type="resource" xlink:label="td_Revenue_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="nl">Netto-omzet</link:label>
+    <link:label xlink:type="resource" xlink:label="td_Revenue_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en">Revenue</link:label>
+    <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="td_Revenue" xlink:to="td_Revenue_lbl"/>
+  </link:labelLink>
+</link:linkbase>

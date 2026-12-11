@@ -1,0 +1,40 @@
+CanonicalizationMethod: http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+SignatureMethod: http://www.w3.org/2001/04/xmldsig-more#rsa-sha256
+SigningTime: 2026-12-10T12:00:00
+X509IssuerName: CN=OpenSBR TEST Issuing CA - G1, O=OpenSBR TEST ONLY - NOT FOR PRODUCTION, C=NL
+X509SerialNumber: 34784419729695855966531441567273056257
+SigPolicyId: urn:sbr:signature-policy:xml:2.0
+SigPolicyHash: sVHhN1eqNH/PZ1B6h//ehyC1OwRQOrz/tJ3ZYaRrBgA=
+
+Reference URI=#signed-properties Type=http://uri.etsi.org/01903#SignedProperties
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue JV0YzBHahgLsEloWkdU4ZKt4fXCuLmk/MVpVTfCH1Ww=
+
+Reference URI=instance.xbrl
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    subtract: /xbrli:xbrl/*[local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact' or local-name()='EmailAddressFull'] | //text()[normalize-space()='']
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue fBRfjxWUgVc0wixTb3xiIzcNnMlGlH0dEApUU4qZAfc=
+
+Reference URI=linkbase.xml
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    subtract: /xbrli:xbrl/*[local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact' or local-name()='EmailAddressFull'] | //text()[normalize-space()='']
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue DaIxDdRSCT3HuJoR+Rkh3RkgA9uu0yf3ffznKNF5RYg=
+
+Reference URI=schema.xsd
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    subtract: /xbrli:xbrl/*[local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact' or local-name()='EmailAddressFull'] | //text()[normalize-space()='']
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue yXhQagXR+zoTj2HFzN4TOPLVUr4wVw8XAiiLTeq+Tcc=
+
+Reference URI=plain.xml
+  Transform http://www.w3.org/2002/06/xmldsig-filter2
+    subtract: /xbrli:xbrl/*[local-name()='DocumentAdoptionStatus' or local-name()='DocumentAdoptionDate' or local-name()='EmailAddressContact' or local-name()='EmailAddressFull'] | //text()[normalize-space()='']
+  Transform http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments
+  DigestMethod http://www.w3.org/2001/04/xmlenc#sha256
+  DigestValue OvTRWesYPPbmYfGQpwW9GOHacvk2WF6XgAFZ4WoR+98=

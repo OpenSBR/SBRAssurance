@@ -70,10 +70,12 @@ namespace OpenSBR.Xades
 
 		protected override XmlNodeList GetInnerXml()
 		{
+			// The XPath elements are collected under a container element: a document can have only one root (B10)
 			XmlDocument xmlDocument = new XmlDocument();
+			XmlElement container = xmlDocument.CreateElement("Transform", SignedXml.XmlDsigNamespaceUrl);
 			foreach (XmlDsigFilterElement e in _elements)
-				xmlDocument.AppendChild(e.GetInnerXml(xmlDocument));
-			return xmlDocument.ChildNodes;
+				container.AppendChild(e.GetInnerXml(xmlDocument));
+			return container.ChildNodes;
 		}
 		#endregion
 
@@ -176,7 +178,8 @@ namespace OpenSBR.Xades
 					if (!Enum.TryParse(filter, out _filter))
 						throw new CryptographicException("Invalid transform parameters");
 
-					_xpath = xmlElement.InnerXml.Trim();
+					// InnerText, not InnerXml: the expression is text, so "&lt;" must arrive as "<" (B08c)
+					_xpath = xmlElement.InnerText.Trim();
 					XmlNodeReader nodeReader = new XmlNodeReader(xmlElement);
 					_nsMgr = new XmlNamespaceManager(nodeReader.NameTable);
 
@@ -213,7 +216,7 @@ namespace OpenSBR.Xades
 						if (!(text == "xml") && !(text == "xmlns") && text != null && text.Length > 0)
 							xmlElement.SetAttribute("xmlns:" + text, _nsMgr.LookupNamespace(text));
 				}
-				xmlElement.InnerXml = _xpath;
+				xmlElement.InnerText = _xpath;
 				xmlElement.SetAttribute("Filter", _filter.ToString("f"));
 				return xmlElement;
 			}

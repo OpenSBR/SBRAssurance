@@ -30,19 +30,22 @@ namespace SBRAssurance.Model
 
 			Name = String.IsNullOrEmpty(uri.Fragment) ? Path.GetFileName(uri.GetComponents(UriComponents.Path, UriFormat.Unescaped)) : uri.GetComponents(UriComponents.Fragment, UriFormat.Unescaped);
 
-			if (stream == null)
+			bool ownStream = stream == null;
+			if (ownStream)
 			{
 				stream = uri.OpenRead();
 				if (stream == null)
 					throw new FileNotFoundException("File not found");
 			}
 
-			// detect file type
+			// detect file type from the root element only; DTDs are skipped, nothing is resolved
 			Type = FileType.Unknown;
-			XmlDocument document = new XmlDocument();
+			XmlReaderSettings readerSettings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
 			try
 			{
-				document.Load(stream);
+				XmlDocument document = new XmlDocument();
+				using (XmlReader reader = XmlReader.Create(stream, readerSettings))
+					document.Load(reader);
 				XmlElement root = document.DocumentElement;
 				if (root.LocalName == "Signature" && root.NamespaceURI == System.Security.Cryptography.Xml.SignedXml.XmlDsigNamespaceUrl)
 					Type = FileType.Signature;
@@ -55,8 +58,16 @@ namespace SBRAssurance.Model
 				else
 					Type = FileType.XML;
 			}
-			catch (Exception)
-			{ }
+			catch (XmlException)
+			{
+				// not XML: the type stays Unknown (the file can still be signed without transforms)
+				Type = FileType.Unknown;
+			}
+			finally
+			{
+				if (ownStream)
+					stream.Dispose();
+			}
 		}
 
 		public Uri Uri { get; private set; }
